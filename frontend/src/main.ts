@@ -1,6 +1,6 @@
 import "./style.css";
 import { ApiError, absoluteShortUrl, createLink, getStats } from "./api";
-import { type StoredLink, addToHistory, loadHistory, saveHistory } from "./storage";
+import { addToHistory, applyStats, formatClicks, loadHistory, saveHistory } from "./storage";
 
 function $<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -87,7 +87,7 @@ function renderHistory(): void {
 
       const clicks = document.createElement("span");
       clicks.className = "clicks";
-      clicks.textContent = `${item.clicks} ${item.clicks === 1 ? "klik" : "kliki"}`;
+      clicks.textContent = formatClicks(item.clicks);
 
       li.append(main, clicks, copyButton(item.shortUrl));
       return li;
@@ -138,10 +138,12 @@ refreshAll.addEventListener("click", async () => {
   refreshAll.disabled = true;
   // allSettled: link, którego już nie ma w bazie (404), nie psuje odświeżania pozostałych
   const results = await Promise.allSettled(history.map((item) => getStats(item.code)));
-  history = history.map((item, i): StoredLink => {
-    const res = results[i];
-    return res.status === "fulfilled" ? { ...item, clicks: res.value.clicks } : item;
-  });
+  const stats = new Map(
+    results.flatMap((res) =>
+      res.status === "fulfilled" ? [[res.value.code, res.value] as const] : [],
+    ),
+  );
+  history = applyStats(history, stats);
   persist();
 });
 

@@ -30,3 +30,24 @@ jobs:
       # ruff check + ruff format --check + pytest z pokryciem, tak jak lokalnie.
       - name: Check
         run: uv run --no-sync python check.py
+
+  frontend:
+    name: frontend (vitest + build)
+    runs-on: ubuntu-latest
+    # ten sam obraz co w frontend/Dockerfile
+    container: node:22-alpine
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      # typecheck + vite build
+      - name: Build
+        run: npm run build

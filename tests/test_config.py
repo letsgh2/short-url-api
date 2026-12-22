@@ -23,6 +23,19 @@ def test_invalid_code_length(monkeypatch, value):
         Settings(_env_file=None)
 
 
+@pytest.mark.parametrize("value", ["301", "302", "303", "307", "308"])
+def test_allowed_redirect_status(monkeypatch, value):
+    monkeypatch.setenv("SHORT_URL_REDIRECT_STATUS", value)
+    assert Settings(_env_file=None).redirect_status == int(value)
+
+
+@pytest.mark.parametrize("value", ["200", "300", "304", "399", "abc"])
+def test_invalid_redirect_status(monkeypatch, value):
+    monkeypatch.setenv("SHORT_URL_REDIRECT_STATUS", value)
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
 def test_custom_code_length_is_used(client, monkeypatch):
     from config import get_settings
 

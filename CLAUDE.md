@@ -47,7 +47,7 @@ cd frontend && npm test                          # testy frontendu (Vitest); `np
 - Płaski układ, bez pakietu (`package = false`, `pythonpath = ["."]`): `main.py` (aplikacja i endpointy),
   `config.py` (`Settings`, `get_settings`), `db.py` (`connect`, `init_db`, zależność `get_db`, `SCHEMA`), `check.py` (kontrole jakości).
 - Endpointy: `POST /links` (201, zwraca `code` i `short_url` = `/r/{code}`), `GET /r/{code}` (przekierowanie, licznik),
-  `GET /links/{code}/stats`, `GET /ready` (readiness probe: 200 albo 503, gdy baza nie działa).
+  `GET /links/{code}/stats`, `PATCH /links/{code}` (zmienia docelowy URL, zachowuje `clicks`; nieznany kod 404), `DELETE /links/{code}` (204, nieznany kod 404), `GET /ready` (readiness probe: 200 albo 503, gdy baza nie działa).
   Middleware `log_duration` loguje czas każdego żądania (poza `/ready`); z `duration_ms=` korzysta dashboard Grafany.
 - Tabela `links(code PK, url, clicks, created_at)` powstaje w `lifespan` przez `init_db`. Brak migracji. Zmiana schematu
   wymaga świadomej decyzji, bo `CREATE TABLE IF NOT EXISTS` nie zmieni istniejącej bazy.
@@ -57,7 +57,9 @@ cd frontend && npm test                          # testy frontendu (Vitest); `np
 - `frontend/`: osobna aplikacja Vite + TypeScript (bez frameworka, własny `package.json`). `src/api.ts` (klient API),
   `src/storage.ts` (historia w `localStorage`, bo API nie ma listy linków), `src/main.ts` (DOM). Dev serwer proxy'uje
   `/links` i `/r` do API (`vite.config.ts`), więc nie ma CORS. Dane użytkownika wstawiaj przez `textContent`, nigdy `innerHTML`.
-  Hooki, `check.py` i CI nie obejmują frontendu (sprawdzaj ręcznie `npm test` i `npm run build`).
+  W `docker compose` jest usługa `frontend` (dev serwer z `frontend/Dockerfile`, port 5173, proxy do `api:8000`);
+  montowany jest tylko `src/`, po innych zmianach trzeba przebudować obraz (`up -d --build frontend`).
+  Hooki i `check.py` nie obejmują frontendu (sprawdzaj ręcznie `npm test` i `npm run build`; CI robi to w jobie `frontend`).
 
 ## Automatyzacja w `.claude/`
 
@@ -66,7 +68,12 @@ cd frontend && npm test                          # testy frontendu (Vitest); `np
 - Hooki: `guard-api.sh` (PreToolUse) blokuje `pip install`/`uv pip` oraz odczyt `.env` przez powłokę. Dopasowuje tekst
   całego polecenia, więc daje fałszywe alarmy, gdy takie słowa są w treści heredoca. `py-check.sh` (PostToolUse) robi
   `ruff format` + `ruff check` po edycji `.py` (wymaga `jq` i `uv`).
+- `ts-check.sh` (PostToolUse, Edit|Write) po edycji `frontend/src/*.ts(x)` uruchamia `npm run typecheck`.
+- `guard-git.sh` (PreToolUse, Bash) blokuje `git push --force` (także `-f`, `--force-with-lease`) i `git reset --hard`.
+  Dopasowuje samo polecenie, bez treści w cudzysłowach, więc tekst o force push w `echo` czy wiadomości commita go nie wyzwala.
 - `/api-review` uruchamia `check.py`, bierze `git diff` i przekazuje oba subagentowi `api-reviewer` (tylko odczyt).
+- Agenci tylko do odczytu: `endpoint-planner` (plan zmian w endpointach) i `docker-docs` (odpowiedzi o Dockerze z
+  docs.docker.com przez Playwright MCP). Dla `docker-docs` hook `guard-docker-docs.sh` blokuje inne adresy i zapis do plików.
 - CI: `.github/workflows/ci.yaml` uruchamia `check.py` przy PR-ach i pushach do `main`.
 - Wersja dla Copilota jest w `.github/` (instrukcje, hooki, agent, skill). Przy zmianie zasad aktualizuj ją razem z tym plikiem
   i z `.claude/agents/api-reviewer.md`.
