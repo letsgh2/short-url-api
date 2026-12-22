@@ -55,3 +55,10 @@ export function applyStats(
     return fresh ? { ...item, url: fresh.url, clicks: fresh.clicks } : item;
   });
 }
+
+// 1 klik; 2-4, 22-24... kliki (bez 12-14); reszta klików.
+export function formatClicks(n: number): string {
+  if (n === 1) return "1 klik";
+  const few = n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14);
+  return `${n} ${few ? "kliki" : "klików"}`;
+}
