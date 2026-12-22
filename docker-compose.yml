@@ -14,6 +14,22 @@ services:
       - api-data:/data
     restart: unless-stopped
 
+  # dev serwer Vite; proxy /links i /r do api (vite.config.ts czyta API_PROXY_TARGET)
+  frontend:
+    build: ./frontend
+    image: short-url-frontend:dev
+    environment:
+      API_PROXY_TARGET: http://api:8000
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
+    volumes:
+      # tylko src: montowanie całego frontend/ wymagałoby node_modules wewnątrz katalogu hosta
+      # (tworzonego jako root); po zmianie innych plików: docker compose up -d --build frontend
+      - ./frontend/src:/app/src:ro
+    depends_on:
+      - api
+    restart: unless-stopped
+
   loki:
     image: grafana/loki:3.7.11
     command: -config.file=/etc/loki/config.yaml

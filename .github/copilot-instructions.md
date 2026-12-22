@@ -15,6 +15,7 @@ Zasady dotyczące samego kodu Pythona (Pydantic, SQL, ustawienia, testy, Ruff) s
 - Nie obniżaj progu pokrycia (`--cov-fail-under=90`) i nie wyłączaj reguł Ruff przez `noqa`, żeby kontrole „przeszły”.
 - Nie uruchamiaj serwera (`uvicorn`) w tle i nie zostawiaj go działającego. Do weryfikacji endpointów służy `TestClient` w testach.
 - Hook blokuje `pip install`, `uv pip` i odczyt `.env` przez powłokę, więc nie próbuj tego obchodzić.
+- Nie wykonuj `git push --force` ani `git reset --hard`. Claude Code ma hook `guard-git.sh`, który je blokuje.
 
 ## Sposób pracy
 
@@ -41,7 +42,7 @@ cd frontend && npm test                          # testy frontendu (Vitest); `np
 - Płaski układ, bez pakietu (`package = false`, `pythonpath = ["."]`): `main.py` (aplikacja i endpointy),
   `config.py` (`Settings`, `get_settings`), `db.py` (`connect`, `init_db`, zależność `get_db`, `SCHEMA`), `check.py` (kontrole jakości).
 - Endpointy: `POST /links` (201, zwraca `code` i `short_url` = `/r/{code}`), `GET /r/{code}` (przekierowanie, licznik),
-  `GET /links/{code}/stats`, `GET /ready` (readiness probe: 200 albo 503, gdy baza nie działa).
+  `GET /links/{code}/stats`, `DELETE /links/{code}` (204, nieznany kod 404), `GET /ready` (readiness probe: 200 albo 503, gdy baza nie działa).
   Middleware `log_duration` loguje czas każdego żądania (poza `/ready`); z `duration_ms=` korzysta dashboard Grafany.
 - Tabela `links(code PK, url, clicks, created_at)` powstaje w `lifespan` przez `init_db`. Brak migracji. Zmiana schematu
   wymaga świadomej decyzji, bo `CREATE TABLE IF NOT EXISTS` nie zmieni istniejącej bazy.
@@ -51,6 +52,8 @@ cd frontend && npm test                          # testy frontendu (Vitest); `np
 - `frontend/`: osobna aplikacja Vite + TypeScript (bez frameworka, własny `package.json`). `src/api.ts` (klient API),
   `src/storage.ts` (historia w `localStorage`, bo API nie ma listy linków), `src/main.ts` (DOM). Dev serwer proxy'uje
   `/links` i `/r` do API (`vite.config.ts`), więc nie ma CORS. Dane użytkownika wstawiaj przez `textContent`, nigdy `innerHTML`.
+  W `docker compose` jest usługa `frontend` (dev serwer z `frontend/Dockerfile`, port 5173, proxy do `api:8000`);
+  montowany jest tylko `src/`, po innych zmianach trzeba przebudować obraz (`up -d --build frontend`).
   Hooki, `check.py` i CI nie obejmują frontendu (sprawdzaj ręcznie `npm test` i `npm run build`).
 
 ## Automatyzacja w `.github/`
