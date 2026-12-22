@@ -18,6 +18,7 @@ def unopenable_db(client, tmp_path, monkeypatch):
         ("post", "/links", {"json": {"url": "https://example.com"}}),
         ("get", "/r/aaaa", {}),
         ("get", "/links/aaaa/stats", {}),
+        ("patch", "/links/aaaa", {"json": {"url": "https://example.com"}}),
         ("delete", "/links/aaaa", {}),
     ],
 )

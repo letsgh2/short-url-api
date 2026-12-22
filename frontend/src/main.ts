@@ -1,6 +1,6 @@
 import "./style.css";
 import { ApiError, absoluteShortUrl, createLink, getStats } from "./api";
-import { addToHistory, applyClicks, loadHistory, saveHistory } from "./storage";
+import { addToHistory, applyStats, loadHistory, saveHistory } from "./storage";
 
 function $<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -138,12 +138,12 @@ refreshAll.addEventListener("click", async () => {
   refreshAll.disabled = true;
   // allSettled: link, którego już nie ma w bazie (404), nie psuje odświeżania pozostałych
   const results = await Promise.allSettled(history.map((item) => getStats(item.code)));
-  const clicks = new Map(
+  const stats = new Map(
     results.flatMap((res) =>
-      res.status === "fulfilled" ? [[res.value.code, res.value.clicks] as const] : [],
+      res.status === "fulfilled" ? [[res.value.code, res.value] as const] : [],
     ),
   );
-  history = applyClicks(history, clicks);
+  history = applyStats(history, stats);
   persist();
 });
 

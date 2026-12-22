@@ -81,6 +81,45 @@ def test_delete_keeps_other_links(client, monkeypatch):
     assert client.get("/links/bbbb/stats").status_code == 200
 
 
+def test_update_link(client):
+    code = client.post("/links", json={"url": "https://example.com/stary"}).json()["code"]
+    client.get(f"/r/{code}", follow_redirects=False)
+
+    r = client.patch(f"/links/{code}", json={"url": "https://example.com/nowy", "clicks": 99})
+    assert r.status_code == 200
+    assert r.json() == {"code": code, "short_url": f"/r/{code}", "url": "https://example.com/nowy"}
+
+    stats = client.get(f"/links/{code}/stats").json()
+    assert stats == {"code": code, "url": "https://example.com/nowy", "clicks": 1}
+    r = client.get(f"/r/{code}", follow_redirects=False)
+    assert r.headers["location"] == "https://example.com/nowy"
+
+
+def test_update_unknown_code_returns_404(client):
+    assert client.patch("/links/nope", json={"url": "https://example.com"}).status_code == 404
+    assert client.get("/links/nope/stats").status_code == 404
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{}, {"url": None}, {"url": "to nie jest url"}, {"url": "javascript:alert(1)"}],
+)
+def test_update_invalid_payload_returns_422(client, body):
+    code = client.post("/links", json={"url": "https://example.com/"}).json()["code"]
+    assert client.patch(f"/links/{code}", json=body).status_code == 422
+    assert client.get(f"/links/{code}/stats").json()["url"] == "https://example.com/"
+
+
+def test_update_keeps_other_links(client, monkeypatch):
+    codes = iter(["aaaa", "bbbb"])
+    monkeypatch.setattr(main, "generate_code", lambda length: next(codes))
+    client.post("/links", json={"url": "https://example.com/1"})
+    client.post("/links", json={"url": "https://example.com/2"})
+
+    assert client.patch("/links/aaaa", json={"url": "https://example.com/3"}).status_code == 200
+    assert client.get("/links/bbbb/stats").json()["url"] == "https://example.com/2"
+
+
 def test_ready(client):
     r = client.get("/ready")
     assert r.status_code == 200

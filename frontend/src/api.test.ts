@@ -4,7 +4,7 @@ import {
   MAX_ITEMS,
   type StoredLink,
   addToHistory,
-  applyClicks,
+  applyStats,
   loadHistory,
   saveHistory,
 } from "./storage";
@@ -142,7 +142,7 @@ describe("storage", () => {
   });
 });
 
-describe("applyClicks", () => {
+describe("applyStats", () => {
   const link = (code: string, clicks: number): StoredLink => ({
     code,
     url: `https://example.com/${code}`,
@@ -150,23 +150,19 @@ describe("applyClicks", () => {
     clicks,
   });
 
-  it("dopasowuje kliknięcia po kodzie, gdy lista zmieniła się w trakcie odświeżania", () => {
-    const items = [link("nowy", 0), link("aaa", 1), link("bbb", 2)];
-    const result = applyClicks(
+  it("dopasowuje statystyki po kodzie, gdy lista zmieniła się w trakcie odświeżania", () => {
+    const items = [link("nowy", 0), link("aaa", 1)];
+    const result = applyStats(
       items,
-      new Map([
-        ["aaa", 5],
-        ["bbb", 7],
-      ]),
+      new Map([["aaa", { url: "https://example.com/zmieniony", clicks: 5 }]]),
     );
-    expect(result.map((i) => [i.code, i.clicks])).toEqual([
-      ["nowy", 0],
-      ["aaa", 5],
-      ["bbb", 7],
+    expect(result).toEqual([
+      link("nowy", 0),
+      { ...link("aaa", 5), url: "https://example.com/zmieniony" },
     ]);
   });
 
   it("zostawia starą wartość, gdy statystyk nie udało się pobrać", () => {
-    expect(applyClicks([link("aaa", 3)], new Map())).toEqual([link("aaa", 3)]);
+    expect(applyStats([link("aaa", 3)], new Map())).toEqual([link("aaa", 3)]);
   });
 });

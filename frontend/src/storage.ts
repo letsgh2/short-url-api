@@ -45,6 +45,13 @@ export function addToHistory(items: StoredLink[], item: StoredLink): StoredLink[
 }
 
 // Dopasowanie po kodzie, nie po pozycji: lista może się zmienić, zanim przyjdą statystyki.
-export function applyClicks(items: StoredLink[], clicks: ReadonlyMap<string, number>): StoredLink[] {
-  return items.map((item) => ({ ...item, clicks: clicks.get(item.code) ?? item.clicks }));
+// URL też bierzemy z API, bo cel linku można zmienić (PATCH /links/{code}).
+export function applyStats(
+  items: StoredLink[],
+  stats: ReadonlyMap<string, Pick<StoredLink, "url" | "clicks">>,
+): StoredLink[] {
+  return items.map((item) => {
+    const fresh = stats.get(item.code);
+    return fresh ? { ...item, url: fresh.url, clicks: fresh.clicks } : item;
+  });
 }
